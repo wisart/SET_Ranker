@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#020617" />
+  <title>Thai Strength Ranker (SET)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-10">
+
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">SET • 20Y</span>
+          <h1 class="text-base sm:text-lg font-bold text-white">Thai Strength Ranker</h1>
+        </div>
+        <p id="lastUpdated" class="text-[11px] text-slate-400 mt-0.5">Loading SET data...</p>
+      </div>
+      <button onclick="openSettingsModal()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+        Info / Reset
+      </button>
+    </div>
+    <div id="sectorTabs" class="max-w-6xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto no-scrollbar"></div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-4 space-y-5">
+    <section id="championCard" class="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-4 sm:p-5"></section>
+    <section id="mobileList" class="md:hidden space-y-3"></section>
+    <section class="hidden md:block bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 id="tableTitle" class="text-sm font-bold text-white">Sector Strength Leaderboard</h2>
+          <p id="tableSubtitle" class="text-xs text-slate-400"></p>
+        </div>
+        <span class="text-xs text-slate-400">Ranked purely by Business Strength (Stage 1)</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-slate-950/70 text-[11px] uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="px-4 py-3">Rank</th>
+              <th class="px-4 py-3">Stock</th>
+              <th class="px-4 py-3 text-right">Strength</th>
+              <th class="px-4 py-3 text-right">ROE</th>
+              <th class="px-4 py-3 text-right">ROIC</th>
+              <th class="px-4 py-3 text-right">Steady</th>
+              <th class="px-4 py-3 text-right">20Y</th>
+              <th class="px-4 py-3 text-right">Price (฿)</th>
+              <th class="px-4 py-3 text-right">P/BV</th>
+              <th class="px-4 py-3 text-right">ROE÷P/BV</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-800/80 tabular-nums"></tbody>
+        </table>
+      </div>
+    </section>
+    <section id="inspectorPanel" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4"></section>
+  </main>
+
+  <div id="infoModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-3 text-xs text-slate-300">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <h3 class="text-sm font-bold text-white">About This Tracker</h3>
+        <button onclick="closeInfoModal()" class="text-slate-400 text-lg">&times;</button>
+      </div>
+      <p><strong>Stage 1 (Strength Score 0–100):</strong> Ranks businesses independently of share price using Moat (ROIC/ROE/Margin), Cash Flow Steadiness, Debt Payoff Speed, and 20-Year Longevity.</p>
+      <p><strong>Stage 2 (High P/BV Lens):</strong> Great compounders often have high P/BV because they earn high ROE. Check <strong>ROE ÷ P/BV</strong> to see your effective book-adjusted yield.</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="clearLocalOverrides()" class="px-3 py-1.5 rounded-lg bg-rose-900/50 text-rose-200 border border-rose-700/50">Reset Phone Edits</button>
+        <button onclick="closeInfoModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Done</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const SECTORS = [
+  { id: 'HELTH', name: 'Healthcare', desc: 'Aging society & medical hub tailwinds' },
+  { id: 'COMM', name: 'Commerce', desc: 'Retail networks & daily essentials' },
+  { id: 'ICT', name: 'ICT & Tech', desc: 'Digital & telecom infrastructure' },
+  { id: 'FOOD', name: 'Food & Brands', desc: 'Consumer brand loyalty & ASEAN reach' },
+  { id: 'BANK', name: 'Banking', desc: 'ROE, dividends & balance sheet safety' }
+];
+
+const FALLBACK_DATA = {
+  updatedAt: "Waiting for first GitHub Action run...",
+  stocks: [
+    { ticker: "BH", name: "Bumrungrad Hospital", sector: "HELTH", price: 210, pbv: 6.2, pe: 23.0, divYield: 2.3, roe: 27.5, roic: 23.0, opMargin: 32.0, fcfConv: 105, debtYrs: 0.0, intCov: 45, steady: 9.2, tailwind: 10, shield: 9, thesis: "Medical tourism prestige + aging demographics + net cash fortress." }
+  ]
+};
+
+let rawStocks = [];
+let activeSector = 'HELTH';
+let selectedTicker = null;
+let phoneOverrides = JSON.parse(localStorage.getItem('thai_phone_overrides_v1') || '{}');
+
+function scale(val, minV, maxV, pts) {
+  if (val <= minV) return 0;
+  if (val >= maxV) return pts;
+  return ((val - minV) / (maxV - minV)) * pts;
+}
+
+function scoreStock(base) {
+  const ov = phoneOverrides[base.ticker] || {};
+  const s = { ...base, ...ov };
+  const roe = Number(s.roe) || 0, roic = Number(s.roic) || 0, opMargin = Number(s.opMargin) || 0;
+  const steady = Number(s.steady) || 5, fcfConv = Number(s.fcfConv) || 70, debtYrs = Number(s.debtYrs) || 0, intCov = Number(s.intCov) || 5;
+  const tailwind = Number(s.tailwind) || 5, shield = Number(s.shield) || 5, pbv = Number(s.pbv) || 1;
+
+  let moat, cash, fortress, longevity;
+  if (s.sector === 'BANK') {
+    moat = scale(roe, 6, 17, 35);
+    cash = scale(steady, 1, 10, 20) + scale(s.divYield || 0, 2, 8, 5);
+    fortress = scale(Math.min(10, steady), 1, 10, 20);
+    longevity = scale(tailwind, 1, 10, 10) + scale(shield, 1, 10, 10);
+  } else {
+    moat = scale(roic, 5, 20, 15) + scale(roe, 6, 24, 10) + scale(opMargin, 4, 26, 10);
+    cash = scale(steady, 1, 10, 18) + scale(fcfConv, 45, 100, 12);
+    fortress = scale(6.0 - debtYrs, 0, 6.0, 10) + scale(intCov, 2, 15, 5);
+    longevity = scale(tailwind, 1, 10, 10) + scale(shield, 1, 10, 10);
+  }
+
+  return {
+    ...s,
+    strengthScore: Math.round((moat + cash + fortress + longevity) * 10) / 10,
+    yieldOnBook: pbv > 0 ? (roe / pbv) : 0,
+    pillars: [
+      { label: 'Moat & Efficiency', pts: moat, max: 35 },
+      { label: 'Steady Cash & Profit', pts: cash, max: s.sector === 'BANK' ? 25 : 30 },
+      { label: 'Balance Sheet Safety', pts: fortress, max: s.sector === 'BANK' ? 20 : 15 },
+      { label: '20-Year Longevity', pts: longevity, max: 20 }
+    ]
+  };
+}
+
+function getPbvBadge(s) {
+  if (s.roe >= 18 && s.pbv >= 3.0) return '<span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">High ROE • High P/BV</span>';
+  if (s.pbv < 1.2 && s.roe < 11) return '<span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-slate-800 text-slate-400">Low P/BV • Low ROE</span>';
+  return '<span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">Compounder</span>';
+}
+
+function render() {
+  document.getElementById('sectorTabs').innerHTML = SECTORS.map(sec => `
+    <button onclick="selectSector('${sec.id}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
+      sec.id === activeSector ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-slate-950 text-slate-300 border-slate-800'
+    }">${sec.id} • ${sec.name}</button>
+  `).join('');
+
+  const secInfo = SECTORS.find(x => x.id === activeSector);
+  document.getElementById('tableTitle').textContent = `${secInfo.id} — ${secInfo.name}`;
+  document.getElementById('tableSubtitle').textContent = secInfo.desc;
+
+  const ranked = rawStocks.filter(s => s.sector === activeSector).map(scoreStock).sort((a, b) => b.strengthScore - a.strengthScore);
+  if (!ranked.length) {
+    document.getElementById('championCard').innerHTML = '<p class="text-xs text-slate-400">No stocks in this sector yet.</p>';
+    document.getElementById('mobileList').innerHTML = '';
+    document.getElementById('tableBody').innerHTML = '';
+    document.getElementById('inspectorPanel').innerHTML = '';
+    return;
+  }
+  if (!selectedTicker || !ranked.some(r => r.ticker === selectedTicker)) selectedTicker = ranked[0].ticker;
+
+  const c = ranked[0];
+  document.getElementById('championCard').innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="space-y-1.5">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500 text-slate-950">#1 IN ${c.sector}</span>
+          <span class="text-base sm:text-lg font-bold text-white">${c.ticker}</span> ${getPbvBadge(c)}
+        </div>
+        <div class="text-xs text-slate-300 font-medium">${c.name}</div>
+        <p class="text-xs text-slate-400 leading-relaxed">${c.thesis || ''}</p>
+        <div class="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-xs tabular-nums">
+          <span>Price: <strong class="text-white">฿${c.price.toFixed(2)}</strong></span>
+          <span>ROE: <strong class="text-emerald-300">${c.roe.toFixed(1)}%</strong></span>
+          <span>P/BV: <strong class="text-purple-300">${c.pbv.toFixed(2)}x</strong></span>
+          <span>Yield on Book: <strong class="text-sky-300">${c.yieldOnBook.toFixed(1)}%</strong></span>
+        </div>
+      </div>
+      <div class="flex sm:flex-col items-center justify-between sm:justify-center bg-slate-950/80 border border-emerald-500/40 rounded-xl px-4 py-2.5 shrink-0">
+        <span class="text-[10px] uppercase tracking-wider text-slate-400">Strength Score</span>
+        <span class="text-2xl sm:text-3xl font-extrabold text-emerald-400 tabular-nums">${c.strengthScore.toFixed(1)}</span>
+      </div>
+    </div>`;
+
+  document.getElementById('mobileList').innerHTML = ranked.map((s, i) => `
+    <div onclick="inspect('${s.ticker}')" class="rounded-2xl p-4 border transition ${
+      s.ticker === selectedTicker ? 'bg-slate-800/80 border-emerald-500/50' : 'bg-slate-900 border-slate-800'
+    }">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold ${i === 0 ? 'text-emerald-400' : 'text-slate-400'}">#${i + 1}</span>
+            <span class="text-base font-bold text-white">${s.ticker}</span> ${getPbvBadge(s)}
+          </div>
+          <div class="text-xs text-slate-400 mt-0.5">${s.name}</div>
+        </div>
+        <div class="text-right">
+          <div class="text-lg font-extrabold text-emerald-400 tabular-nums">${s.strengthScore.toFixed(1)}</div>
+          <div class="text-[10px] text-slate-500">STRENGTH</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-slate-800/80 text-center text-xs tabular-nums">
+        <div><div class="text-[10px] text-slate-500">Price</div><div class="font-semibold text-white">฿${s.price.toFixed(1)}</div></div>
+        <div><div class="text-[10px] text-slate-500">ROE</div><div class="font-semibold text-emerald-300">${s.roe.toFixed(1)}%</div></div>
+        <div><div class="text-[10px] text-slate-500">P/BV</div><div class="font-semibold text-purple-300">${s.pbv.toFixed(2)}x</div></div>
+        <div><div class="text-[10px] text-slate-500">20Y</div><div class="font-semibold text-sky-300">${Math.round((s.tailwind + s.shield) / 2)}/10</div></div>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('tableBody').innerHTML = ranked.map((s, i) => `
+    <tr onclick="inspect('${s.ticker}')" class="cursor-pointer transition ${s.ticker === selectedTicker ? 'bg-slate-800/75' : 'hover:bg-slate-800/40'}">
+      <td class="px-4 py-3 font-bold ${i === 0 ? 'text-emerald-400' : 'text-slate-400'}">#${i + 1}</td>
+      <td class="px-4 py-3"><div class="font-bold text-white">${s.ticker}</div><div class="text-xs text-slate-400">${s.name}</div></td>
+      <td class="px-4 py-3 text-right font-extrabold text-emerald-300">${s.strengthScore.toFixed(1)}</td>
+      <td class="px-4 py-3 text-right">${s.roe.toFixed(1)}%</td>
+      <td class="px-4 py-3 text-right">${s.roic.toFixed(1)}%</td>
+      <td class="px-4 py-3 text-right">${s.steady.toFixed(1)}/10</td>
+      <td class="px-4 py-3 text-right text-sky-300">${Math.round((s.tailwind + s.shield) / 2)}/10</td>
+      <td class="px-4 py-3 text-right">฿${s.price.toFixed(2)}</td>
+      <td class="px-4 py-3 text-right font-medium text-purple-300">${s.pbv.toFixed(2)}x</td>
+      <td class="px-4 py-3 text-right">${s.yieldOnBook.toFixed(1)}%</td>
+    </tr>`).join('');
+
+  const sel = ranked.find(r => r.ticker === selectedTicker) || ranked[0];
+  document.getElementById('inspectorPanel').innerHTML = `
+    <div>
+      <h3 class="text-base font-bold text-white">${sel.ticker} — Deep-Dive (${sel.strengthScore.toFixed(1)}/100)</h3>
+      <p class="text-xs text-slate-400 mt-0.5">${sel.thesis || ''}</p>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="space-y-2.5">
+        ${sel.pillars.map(p => `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="text-slate-300">${p.label}</span>
+              <span class="tabular-nums font-bold text-emerald-300">${p.pts.toFixed(1)} / ${p.max}</span>
+            </div>
+            <div class="h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+              <div class="h-full bg-emerald-500 rounded-full" style="width:${(p.pts / p.max) * 100}%"></div>
+            </div>
+          </div>`).join('')}
+      </div>
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-3 text-xs">
+        <div class="grid grid-cols-3 gap-2 text-center tabular-nums">
+          <div><div class="text-slate-500 text-[10px]">FCF / Profit</div><div class="font-bold text-white">${sel.fcfConv}%</div></div>
+          <div><div class="text-slate-500 text-[10px]">Debt / FCF</div><div class="font-bold text-white">${sel.debtYrs === 0 ? 'Net Cash' : sel.debtYrs + ' Yrs'}</div></div>
+          <div><div class="text-slate-500 text-[10px]">Div Yield</div><div class="font-bold text-emerald-300">${sel.divYield.toFixed(1)}%</div></div>
+        </div>
+        <div class="pt-2 border-t border-slate-800 grid grid-cols-2 gap-3">
+          <div><label class="block text-[11px] text-slate-400 mb-1">20Y Tailwind (1–10)</label><input type="number" min="1" max="10" value="${sel.tailwind}" onchange="updatePhoneScore('${sel.ticker}','tailwind',this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" /></div>
+          <div><label class="block text-[11px] text-slate-400 mb-1">Disruption Shield (1–10)</label><input type="number" min="1" max="10" value="${sel.shield}" onchange="updatePhoneScore('${sel.ticker}','shield',this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" /></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function selectSector(id) { activeSector = id; selectedTicker = null; render(); }
+function inspect(ticker) { selectedTicker = ticker; render(); }
+function updatePhoneScore(ticker, field, val) {
+  if (!phoneOverrides[ticker]) phoneOverrides[ticker] = {};
+  phoneOverrides[ticker][field] = Math.max(1, Math.min(10, Number(val) || 5));
+  localStorage.setItem('thai_phone_overrides_v1', JSON.stringify(phoneOverrides));
+  render();
+}
+function openSettingsModal() { document.getElementById('infoModal').classList.remove('hidden'); document.getElementById('infoModal').classList.add('flex'); }
+function closeInfoModal() { document.getElementById('infoModal').classList.add('hidden'); document.getElementById('infoModal').classList.remove('flex'); }
+function clearLocalOverrides() { localStorage.removeItem('thai_phone_overrides_v1'); phoneOverrides = {}; closeInfoModal(); render(); }
+
+async function init() {
+  try {
+    const res = await fetch('data/stocks.json?t=' + Date.now());
+    if (!res.ok) throw new Error('No live file yet');
+    const data = await res.json();
+    rawStocks = data.stocks || FALLBACK_DATA.stocks;
+    document.getElementById('lastUpdated').textContent = `SET Auto-Sync • ${data.updatedAt}`;
+  } catch {
+    rawStocks = FALLBACK_DATA.stocks;
+    document.getElementById('lastUpdated').textContent = FALLBACK_DATA.updatedAt;
+  }
+  render();
+}
+init();
+</script>
+</body>
+</html>
