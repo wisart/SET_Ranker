@@ -1,0 +1,26 @@
+{
+  "stocks": [
+    { "ticker": "BH.BK", "sector": "HELTH", "tailwind": 10, "shield": 9, "thesis": "Medical tourism prestige + aging demographics + net cash fortress." },
+    { "ticker": "BDMS.BK", "sector": "HELTH", "tailwind": 10, "shield": 9, "thesis": "Largest nationwide hospital network in Thailand & CLMV." },
+    { "ticker": "BCH.BK", "sector": "HELTH", "tailwind": 9, "shield": 8, "thesis": "Strong mid-tier & social security hospital cash flow." },
+    { "ticker": "PR9.BK", "sector": "HELTH", "tailwind": 9, "shield": 8, "thesis": "Specialized hospital growth with clean balance sheet." },
+
+    { "ticker": "HMPRO.BK", "sector": "COMM", "tailwind": 7, "shield": 8, "thesis": "Dominant home improvement network with strong house-brand margins." },
+    { "ticker": "CPALL.BK", "sector": "COMM", "tailwind": 8, "shield": 9, "thesis": "14,000+ convenience store corners create an unmatched physical moat." },
+    { "ticker": "GLOBAL.BK", "sector": "COMM", "tailwind": 7, "shield": 7, "thesis": "Provincial construction & home retail footprint." },
+    { "ticker": "CRC.BK", "sector": "COMM", "tailwind": 7, "shield": 7, "thesis": "Multi-format retail across Thailand, Vietnam, and Italy." },
+
+    { "ticker": "ADVANC.BK", "sector": "ICT", "tailwind": 9, "shield": 9, "thesis": "Mobile & broadband duopoly leader with high ROE & steady FCF." },
+    { "ticker": "TRUE.BK", "sector": "ICT", "tailwind": 9, "shield": 8, "thesis": "Scale telecom infrastructure; monitor post-merger debt payoff." },
+
+    { "ticker": "CBG.BK", "sector": "FOOD", "tailwind": 8, "shield": 8, "thesis": "Strong energy drink brand & vertical packaging integration." },
+    { "ticker": "OSP.BK", "sector": "FOOD", "tailwind": 7, "shield": 8, "thesis": "Legacy M-150 brand moat with low debt." },
+    { "ticker": "M.BK", "sector": "FOOD", "tailwind": 6, "shield": 7, "thesis": "Iconic MK restaurant brand with high cash balance." },
+    { "ticker": "TU.BK", "sector": "FOOD", "tailwind": 6, "shield": 6, "thesis": "Global seafood exporter exposed to raw material cycles." },
+
+    { "ticker": "TISCO.BK", "sector": "BANK", "tailwind": 7, "shield": 8, "thesis": "Disciplined underwriting, top ROE among Thai banks, high dividends." },
+    { "ticker": "BBL.BK", "sector": "BANK", "tailwind": 7, "shield": 8, "thesis": "Conservative corporate bank with massive loan-loss coverage." },
+    { "ticker": "KBANK.BK", "sector": "BANK", "tailwind": 7, "shield": 8, "thesis": "Strong SME & digital banking franchise." },
+    { "ticker": "SCB.BK", "sector": "BANK", "tailwind": 7, "shield": 8, "thesis": "Digital transformation & high dividend payout." }
+  ]
+}
