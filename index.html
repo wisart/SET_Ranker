@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#020617" />
   <title>Thai Strength Ranker (SET)</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     body { font-family: Inter, system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -17,6 +18,7 @@
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen pb-10">
 
+  <!-- Header -->
   <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
     <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
       <div>
@@ -27,14 +29,16 @@
         <p id="lastUpdated" class="text-[11px] text-slate-400 mt-0.5">Loading SET data...</p>
       </div>
       <button onclick="openSettingsModal()" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
-        Info / Reset
+        AI Key / Guide
       </button>
     </div>
     <div id="sectorTabs" class="max-w-6xl mx-auto px-4 pb-3 flex gap-2 overflow-x-auto no-scrollbar"></div>
   </header>
 
+  <!-- Main Leaderboard -->
   <main class="max-w-6xl mx-auto px-4 py-4 space-y-5">
-    <section id="championCard" class="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-4 sm:p-5"></section>
+    <div class="text-xs text-slate-400 px-1">Tap any stock for its 6-category report, tap any number for history, or ask Gemini AI</div>
+    <section id="championCard" class="bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 cursor-pointer hover:border-emerald-400/60 transition"></section>
     <section id="mobileList" class="md:hidden space-y-3"></section>
     <section class="hidden md:block bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
@@ -42,7 +46,7 @@
           <h2 id="tableTitle" class="text-sm font-bold text-white">Sector Strength Leaderboard</h2>
           <p id="tableSubtitle" class="text-xs text-slate-400"></p>
         </div>
-        <span class="text-xs text-slate-400">Ranked purely by Business Strength (Stage 1)</span>
+        <span class="text-xs text-slate-400">Click any row for full analysis</span>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse text-sm">
@@ -64,20 +68,218 @@
         </table>
       </div>
     </section>
-    <section id="inspectorPanel" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4"></section>
   </main>
 
+  <!-- Full-Screen Stock Detail View -->
+  <div id="detailModal" class="fixed inset-0 z-40 bg-slate-950 hidden overflow-y-auto">
+    <div class="sticky top-0 z-20 bg-slate-900/95 backdrop-blur border-b border-slate-800">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <button onclick="closeDetail()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700 cursor-pointer shrink-0">
+          ← Back
+        </button>
+        <div class="text-center truncate">
+          <div id="d_headerTitle" class="text-sm sm:text-base font-bold text-white truncate"></div>
+          <div id="d_headerSub" class="text-[11px] text-slate-400 truncate"></div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openAiChat()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow cursor-pointer">
+            ✨ Ask Gemini
+          </button>
+          <div class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-right hidden sm:block">
+            <div class="text-[9px] uppercase text-emerald-300">Strength</div>
+            <div id="d_headerScore" class="text-xs font-extrabold text-emerald-400 tabular-nums"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-5xl mx-auto px-4 py-5 space-y-5 pb-24">
+      <section id="d_overview" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2"></section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="border-b border-slate-800 pb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">1. Profitability &amp; Capital Efficiency</h2>
+            <p class="text-xs text-slate-400 mt-0.5">How well the company turns sales and shareholder money into profit.</p>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">Tap any number</span>
+        </div>
+        <div id="cat_profitability" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="border-b border-slate-800 pb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">2. Competitive Strength &amp; Moat</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Pricing power over competitors and whether growth needs heavy spending.</p>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 shrink-0">Pricing Power</span>
+        </div>
+        <div id="cat_moat" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="border-b border-slate-800 pb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">3. Cash Flow Quality &amp; Steadiness</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Does reported profit become real cash in the bank steadily every year?</p>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 shrink-0">Real Cash</span>
+        </div>
+        <div id="cat_cash" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="border-b border-slate-800 pb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">4. Liquidity &amp; Financial Health</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Ability to pay short-term bills and survive recessions without risky debt.</p>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">Safety</span>
+        </div>
+        <div id="cat_liquidity" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="border-b border-slate-800 pb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">5. Growth &amp; 20-Year Durability</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Historical growth speed and long-term survival over the next 20 years.</p>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-500/30 shrink-0">2046 Outlook</span>
+        </div>
+        <div id="cat_growth" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="border-b border-slate-800 pb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white">6. Valuation &amp; Shareholder Return</h2>
+            <p class="text-xs text-slate-400 mt-0.5">Is today's stock price reasonable for this quality? Tap any number for past years.</p>
+          </div>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 shrink-0">Price &amp; Value</span>
+        </div>
+        <div id="cat_valuation" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+    </div>
+
+    <!-- Floating Ask Gemini Button on Mobile -->
+    <button onclick="openAiChat()" class="fixed bottom-5 right-5 z-30 px-4 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-xl shadow-indigo-950/60 border border-indigo-400/40 flex items-center gap-2 cursor-pointer">
+      <span>✨ Ask Gemini about <span id="d_fabTicker"></span></span>
+    </button>
+  </div>
+
+  <!-- Metric History & Steadiness Modal -->
+  <div id="metricModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <div id="m_sub" class="text-[11px] font-semibold uppercase tracking-wider text-emerald-400"></div>
+          <h3 id="m_title" class="text-base sm:text-lg font-bold text-white mt-0.5"></h3>
+        </div>
+        <button onclick="closeMetricModal()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-sm font-bold cursor-pointer">&times;</button>
+      </div>
+
+      <p id="m_meaning" class="text-xs text-slate-300 leading-relaxed"></p>
+      <div id="m_stats" class="grid grid-cols-4 gap-2 text-center text-xs tabular-nums"></div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+        <div class="flex items-center justify-between text-[11px] text-slate-400 mb-2">
+          <span>Historical Trend</span>
+          <span id="m_targetLabel" class="text-emerald-300 font-medium"></span>
+        </div>
+        <div class="h-48 relative"><canvas id="metricChart"></canvas></div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-400">Want an explanation of a spike or drop?</span>
+        <button onclick="askGeminiAboutMetric()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer shrink-0">
+          ✨ Ask Gemini about this
+        </button>
+      </div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-hidden">
+        <table class="w-full text-left text-xs tabular-nums">
+          <thead class="bg-slate-900/80 text-[10px] uppercase text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="px-3 py-2">Year</th>
+              <th id="m_colHeader" class="px-3 py-2 text-right">Value</th>
+              <th class="px-3 py-2 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody id="m_tableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gemini AI Context-Aware Chat Drawer -->
+  <div id="aiModal" class="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-t-3xl sm:rounded-2xl max-w-xl w-full h-[88vh] sm:h-[82vh] flex flex-col overflow-hidden">
+      <!-- AI Header -->
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-white">✨ Ask Gemini</span>
+            <span id="ai_contextBadge" class="px-2 py-0.5 text-[10px] font-semibold rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"></span>
+          </div>
+          <p class="text-[11px] text-slate-400">Understands this stock's full history • Ask in English or Thai</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="toggleKeySetup()" class="px-2 py-1 text-[11px] rounded bg-slate-800 text-slate-300 border border-slate-700">API Key</button>
+          <button onclick="closeAiChat()" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:text-white text-sm font-bold cursor-pointer">&times;</button>
+        </div>
+      </div>
+
+      <!-- API Key Setup Panel (Stored ONLY in phone localStorage) -->
+      <div id="ai_keyBox" class="hidden p-4 bg-slate-950 border-b border-slate-800 space-y-2.5 text-xs">
+        <div class="font-semibold text-white">Connect Your Free Gemini API Key (Saved only on this phone)</div>
+        <p class="text-[11px] text-slate-400">Get a free key (no credit card) at <strong class="text-indigo-300">aistudio.google.com</strong>. Never paste your key into GitHub files.</p>
+        <div class="flex gap-2">
+          <input id="ai_keyInput" type="password" placeholder="Paste AIza... key here" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white text-xs" />
+          <button onclick="saveGeminiKey()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-semibold shrink-0">Save</button>
+        </div>
+        <div class="flex items-center justify-between pt-1">
+          <label class="text-[11px] text-slate-400">Model:
+            <select id="ai_modelSelect" onchange="saveGeminiModel()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 ml-1">
+              <option value="gemini-3.8-flash">gemini-3.8-flash (Recommended)</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+            </select>
+          </label>
+          <button onclick="copyPromptForApp()" class="text-[11px] text-sky-400 underline">Copy context for Gemini app instead</button>
+        </div>
+      </div>
+
+      <!-- Chat Messages -->
+      <div id="ai_messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs leading-relaxed"></div>
+
+      <!-- Quick Question Chips -->
+      <div id="ai_chips" class="px-4 py-2 border-t border-slate-800/80 flex gap-2 overflow-x-auto no-scrollbar bg-slate-950/40"></div>
+
+      <!-- Input Bar -->
+      <form onsubmit="sendAiQuestion(event)" class="p-3 border-t border-slate-800 bg-slate-950 flex items-center gap-2">
+        <input id="ai_input" type="text" placeholder="Ask e.g. Why did ROE drop in 2022?" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500" />
+        <button id="ai_sendBtn" type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shrink-0 cursor-pointer">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Guide / Key Modal -->
   <div id="infoModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-3 text-xs text-slate-300">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-3 text-xs text-slate-300 leading-relaxed">
       <div class="flex justify-between items-center border-b border-slate-800 pb-2">
-        <h3 class="text-sm font-bold text-white">About This Tracker</h3>
+        <h3 class="text-sm font-bold text-white">Guide &amp; AI Settings</h3>
         <button onclick="closeInfoModal()" class="text-slate-400 text-lg">&times;</button>
       </div>
-      <p><strong>Stage 1 (Strength Score 0–100):</strong> Ranks businesses independently of share price using Moat (ROIC/ROE/Margin), Cash Flow Steadiness, Debt Payoff Speed, and 20-Year Longevity.</p>
-      <p><strong>Stage 2 (High P/BV Lens):</strong> Great compounders often have high P/BV because they earn high ROE. Check <strong>ROE ÷ P/BV</strong> to see your effective book-adjusted yield.</p>
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="clearLocalOverrides()" class="px-3 py-1.5 rounded-lg bg-rose-900/50 text-rose-200 border border-rose-700/50">Reset Phone Edits</button>
-        <button onclick="closeInfoModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Done</button>
+      <p><strong>1. Clean 6-Category View:</strong> Tap any stock to view its 6 professional categories, and tap any blue underlined number for its multi-year chart &amp; steadiness.</p>
+      <p><strong>2. Ask Gemini AI:</strong> Open any stock and tap <strong>✨ Ask Gemini</strong>. Your free API key from <strong>aistudio.google.com</strong> is stored privately in your phone only.</p>
+      <div class="flex justify-between gap-2 pt-2">
+        <button onclick="clearGeminiKey()" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Clear AI Key</button>
+        <div class="flex gap-2">
+          <button onclick="clearLocalOverrides()" class="px-3 py-1.5 rounded-lg bg-rose-900/50 text-rose-200 border border-rose-700/50">Reset Edits</button>
+          <button onclick="closeInfoModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Done</button>
+        </div>
       </div>
     </div>
   </div>
@@ -91,17 +293,54 @@ const SECTORS = [
   { id: 'BANK', name: 'Banking', desc: 'ROE, dividends & balance sheet safety' }
 ];
 
+const METRIC_META = {
+  roe: { title: 'ROE (Return on Equity)', suffix: '%', targetVal: 15, targetText: 'Healthy ≥ 15%', good: v => v >= 15, ok: v => v >= 10, meaning: 'How much profit the company makes for every 100 Baht of shareholder equity.' },
+  roic: { title: 'ROIC (Return on Invested Capital)', suffix: '%', targetVal: 12, targetText: 'Healthy ≥ 12%', good: v => v >= 12, ok: v => v >= 8, meaning: 'Return earned on both shareholders’ money and borrowed debt combined.' },
+  opMargin: { title: 'Operating Profit Margin', suffix: '%', targetVal: 15, targetText: 'Healthy ≥ 15%', good: v => v >= 15, ok: v => v >= 8, meaning: 'Operating profit kept from every 100 Baht of sales before interest and tax.' },
+  netMargin: { title: 'Net Profit Margin', suffix: '%', targetVal: 12, targetText: 'Healthy ≥ 12%', good: v => v >= 12, ok: v => v >= 6, meaning: 'Final bottom-line profit kept from every 100 Baht of revenue.' },
+  grossMargin: { title: 'Gross Profit Margin (Pricing Power)', suffix: '%', targetVal: 35, targetText: 'Strong ≥ 35%', good: v => v >= 35, ok: v => v >= 20, meaning: 'Money left after direct costs. High steady % = pricing power.' },
+  capexIntensity: { title: 'CapEx Intensity', suffix: '%', targetVal: 35, targetText: 'Asset-Light ≤ 35%', good: v => v <= 35, ok: v => v <= 65, meaning: 'Share of Operating Cash Flow spent maintaining equipment/buildings.' },
+  fcfM: { title: 'Free Cash Flow (Million ฿)', suffix: ' M฿', targetVal: 0, targetText: 'Positive & Growing', good: v => v > 0, ok: v => v === 0, meaning: 'Real spendable cash left after operating costs and CapEx.' },
+  netIncomeM: { title: 'Net Profit (Million ฿)', suffix: ' M฿', targetVal: 0, targetText: 'Positive & Growing', good: v => v > 0, ok: v => v === 0, meaning: 'Total accounting profit each year.' },
+  fcfConv: { title: 'FCF Conversion', suffix: '%', targetVal: 80, targetText: 'Healthy ≥ 80%', good: v => v >= 80, ok: v => v >= 60, meaning: 'Percentage of Net Profit that turns into real Free Cash Flow.' },
+  currentRatio: { title: 'Current Ratio (Short-Term Liquidity)', suffix: 'x', targetVal: 1.5, targetText: 'Safe ≥ 1.5x', good: v => v >= 1.5, ok: v => v >= 1.0, meaning: 'Short-term assets divided by bills due within 12 months.' },
+  quickRatio: { title: 'Quick Ratio (Cash-Only Liquidity)', suffix: 'x', targetVal: 1.0, targetText: 'Safe ≥ 1.0x', good: v => v >= 1.0, ok: v => v >= 0.7, meaning: 'Can the company pay short-term bills without selling inventory first?' },
+  deRatio: { title: 'Debt-to-Equity (D/E Ratio)', suffix: 'x', targetVal: 0.8, targetText: 'Conservative ≤ 0.8x', good: v => v <= 0.8, ok: v => v <= 1.5, meaning: 'Total debt compared to shareholder equity.' },
+  debtYrs: { title: 'Debt Payoff Speed (Net Debt ÷ FCF)', suffix: ' Yrs', targetVal: 3.0, targetText: 'Safe ≤ 3.0 Yrs', good: v => v <= 3.0, ok: v => v <= 5.0, meaning: 'Years of Free Cash Flow needed to pay off all net debt.' },
+  intCov: { title: 'Interest Coverage Ratio', suffix: 'x', targetVal: 8.0, targetText: 'Safe ≥ 8.0x', good: v => v >= 8.0, ok: v => v >= 4.0, meaning: 'Operating profit divided by annual interest expense.' },
+  revGrowth: { title: 'Yearly Sales Growth (Revenue YoY %)', suffix: '%', targetVal: 6.0, targetText: 'Target ≥ 6% / yr', good: v => v >= 6, ok: v => v >= 0, meaning: 'Year-by-year percentage growth in total sales.' },
+  niGrowth: { title: 'Yearly Profit Growth (Net Income YoY %)', suffix: '%', targetVal: 8.0, targetText: 'Target ≥ 8% / yr', good: v => v >= 8, ok: v => v >= 0, meaning: 'Year-by-year percentage growth in final profit.' },
+  pbv: { title: 'P/BV Ratio (Price-to-Book)', suffix: 'x', targetVal: null, targetText: 'Compare with ROE', good: v => v <= 5, ok: v => v <= 8, meaning: 'Share price compared to accounting book value.' },
+  yieldOnBook: { title: 'Book-Adjusted Yield (ROE ÷ P/BV)', suffix: '%', targetVal: 5.5, targetText: 'Attractive ≥ 5.5%', good: v => v >= 5.5, ok: v => v >= 3.5, meaning: 'Effective earnings yield on the P/BV multiple paid.' },
+  pe: { title: 'P/E Ratio', suffix: 'x', targetVal: 20, targetText: 'Fair ≤ 20x', good: v => v > 0 && v <= 20, ok: v => v > 0 && v <= 30, meaning: 'Years of annual profit equal to the share price.' },
+  fcfYield: { title: 'Free Cash Flow Yield', suffix: '%', targetVal: 4.5, targetText: 'Attractive ≥ 4.5%', good: v => v >= 4.5, ok: v => v >= 2.5, meaning: 'Free Cash Flow divided by total company market value.' },
+  divYield: { title: 'Dividend Yield', suffix: '%', targetVal: 3.5, targetText: 'Income ≥ 3.5%', good: v => v >= 3.5, ok: v => v >= 2.0, meaning: 'Cash dividend paid back as % of share price.' },
+  price: { title: '5-Year Stock Price History (THB)', suffix: ' ฿', targetVal: null, targetText: '5-Year Monthly Trend', good: () => true, ok: () => true, meaning: 'Monthly closing share price in Thai Baht.' }
+};
+
 const FALLBACK_DATA = {
-  updatedAt: "Waiting for first GitHub Action run...",
-  stocks: [
-    { ticker: "BH", name: "Bumrungrad Hospital", sector: "HELTH", price: 210, pbv: 6.2, pe: 23.0, divYield: 2.3, roe: 27.5, roic: 23.0, opMargin: 32.0, fcfConv: 105, debtYrs: 0.0, intCov: 45, steady: 9.2, tailwind: 10, shield: 9, thesis: "Medical tourism prestige + aging demographics + net cash fortress." }
-  ]
+  updatedAt: "Sample Preview (Run GitHub Action to refresh)",
+  stocks: [{
+    ticker: "BH", name: "Bumrungrad Hospital", sector: "HELTH", price: 210, marketCapB: 167, pbv: 6.2, pe: 23.0, divYield: 2.3, payoutRatio: 52, fcfYield: 4.7,
+    roe: 27.5, roic: 23.0, grossMargin: 49.0, opMargin: 32.0, netMargin: 28.0, capexIntensity: 18.0, fcfConv: 105,
+    currentRatio: 3.1, quickRatio: 2.9, deRatio: 0.05, debtYrs: 0.0, intCov: 45, revCagr: 12.1, niCagr: 25.4,
+    steady: 9.2, tailwind: 10, shield: 9, thesis: "Medical tourism prestige + aging demographics + net cash fortress.",
+    history: [
+      { year: "2022", revenueM: 20600, netIncomeM: 4938, fcfM: 5100, roe: 25.1, roic: 20.5, grossMargin: 46.5, opMargin: 29.0, netMargin: 24.0, capexIntensity: 20, fcfConv: 103, currentRatio: 2.8, quickRatio: 2.6, deRatio: 0.12, debtYrs: 0.0, intCov: 35, revGrowth: 65.0, niGrowth: 306.0, pbv: 6.8, pe: 34.0, yieldOnBook: 3.7, fcfYield: 3.0, divYield: 1.6 },
+      { year: "2023", revenueM: 25200, netIncomeM: 7006, fcfM: 7200, roe: 29.3, roic: 24.2, grossMargin: 49.5, opMargin: 33.1, netMargin: 27.8, capexIntensity: 17, fcfConv: 103, currentRatio: 3.0, quickRatio: 2.8, deRatio: 0.08, debtYrs: 0.0, intCov: 42, revGrowth: 22.3, niGrowth: 41.9, pbv: 7.4, pe: 25.2, yieldOnBook: 4.0, fcfYield: 4.1, divYield: 2.0 },
+      { year: "2024", revenueM: 25900, netIncomeM: 7775, fcfM: 7900, roe: 28.2, roic: 24.4, grossMargin: 51.0, opMargin: 33.9, netMargin: 30.0, capexIntensity: 16, fcfConv: 102, currentRatio: 3.2, quickRatio: 3.0, deRatio: 0.05, debtYrs: 0.0, intCov: 45, revGrowth: 2.8, niGrowth: 11.0, pbv: 6.2, pe: 23.0, yieldOnBook: 4.5, fcfYield: 4.7, divYield: 2.3 }
+    ],
+    priceHistory: [{ date: "2022-01", price: 145 }, { date: "2023-01", price: 212 }, { date: "2024-01", price: 240 }, { date: "2025-01", price: 210 }]
+  }]
 };
 
 let rawStocks = [];
 let activeSector = 'HELTH';
-let selectedTicker = null;
+let activeDetailTicker = null;
+let activeMetricKey = null;
 let phoneOverrides = JSON.parse(localStorage.getItem('thai_phone_overrides_v1') || '{}');
+let metricChartInstance = null;
+let chatHistoryByTicker = {};
 
 function scale(val, minV, maxV, pts) {
   if (val <= minV) return 0;
@@ -110,17 +349,15 @@ function scale(val, minV, maxV, pts) {
 }
 
 function scoreStock(base) {
-  const ov = phoneOverrides[base.ticker] || {};
-  const s = { ...base, ...ov };
-  const roe = Number(s.roe) || 0, roic = Number(s.roic) || 0, opMargin = Number(s.opMargin) || 0;
-  const steady = Number(s.steady) || 5, fcfConv = Number(s.fcfConv) || 70, debtYrs = Number(s.debtYrs) || 0, intCov = Number(s.intCov) || 5;
-  const tailwind = Number(s.tailwind) || 5, shield = Number(s.shield) || 5, pbv = Number(s.pbv) || 1;
-
+  const s = { ...base, ...(phoneOverrides[base.ticker] || {}) };
+  const roe = +s.roe || 0, roic = +s.roic || 0, opMargin = +s.opMargin || 0;
+  const steady = +s.steady || 5, fcfConv = +s.fcfConv || 70, debtYrs = +s.debtYrs || 0, intCov = +s.intCov || 5;
+  const tailwind = +s.tailwind || 5, shield = +s.shield || 5, pbv = +s.pbv || 1;
   let moat, cash, fortress, longevity;
   if (s.sector === 'BANK') {
     moat = scale(roe, 6, 17, 35);
-    cash = scale(steady, 1, 10, 20) + scale(s.divYield || 0, 2, 8, 5);
-    fortress = scale(Math.min(10, steady), 1, 10, 20);
+    cash = scale(steady, 1, 10, 20) + scale(+s.divYield || 0, 2, 8, 5);
+    fortress = scale(steady, 1, 10, 20);
     longevity = scale(tailwind, 1, 10, 10) + scale(shield, 1, 10, 10);
   } else {
     moat = scale(roic, 5, 20, 15) + scale(roe, 6, 24, 10) + scale(opMargin, 4, 26, 10);
@@ -128,18 +365,48 @@ function scoreStock(base) {
     fortress = scale(6.0 - debtYrs, 0, 6.0, 10) + scale(intCov, 2, 15, 5);
     longevity = scale(tailwind, 1, 10, 10) + scale(shield, 1, 10, 10);
   }
+  return { ...s, strengthScore: Math.round((moat + cash + fortress + longevity) * 10) / 10, yieldOnBook: pbv > 0 ? (roe / pbv) : 0 };
+}
 
-  return {
-    ...s,
-    strengthScore: Math.round((moat + cash + fortress + longevity) * 10) / 10,
-    yieldOnBook: pbv > 0 ? (roe / pbv) : 0,
-    pillars: [
-      { label: 'Moat & Efficiency', pts: moat, max: 35 },
-      { label: 'Steady Cash & Profit', pts: cash, max: s.sector === 'BANK' ? 25 : 30 },
-      { label: 'Balance Sheet Safety', pts: fortress, max: s.sector === 'BANK' ? 20 : 15 },
-      { label: '20-Year Longevity', pts: longevity, max: 20 }
-    ]
-  };
+function fmtNum(n, suffix = '') {
+  if (n === null || n === undefined || Number.isNaN(Number(n))) return 'N/A';
+  return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }) + suffix;
+}
+
+function statusPill(level) {
+  if (level === 'good') return '<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Strong</span>';
+  if (level === 'ok') return '<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Moderate</span>';
+  if (level === 'bad') return '<span class="px-2 py-0.5 text-[10px] font-bold rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">Watch</span>';
+  return '<span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-slate-800 text-slate-400">Info</span>';
+}
+
+function evalLevel(val, goodFn, okFn) {
+  if (val === null || val === undefined || Number.isNaN(Number(val))) return 'info';
+  if (goodFn(val)) return 'good';
+  if (okFn(val)) return 'ok';
+  return 'bad';
+}
+
+function metricCard({ title, value, level, target, meaning, metricKey }) {
+  const clickable = Boolean(metricKey);
+  return `
+    <div ${clickable ? `onclick="openMetricHistory('${metricKey}')"` : ''}
+      class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between gap-2 ${clickable ? 'cursor-pointer hover:border-emerald-500/50 active:bg-slate-900 transition group' : ''}">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-xs font-semibold text-slate-200">${title}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5 leading-snug">${meaning}</div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-base font-extrabold tabular-nums ${clickable ? 'text-sky-300 underline decoration-dotted underline-offset-4 group-hover:text-emerald-300' : 'text-white'}">${value}</div>
+          <div class="mt-1">${statusPill(level)}</div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-800/80 pt-1.5">
+        <span>Target: <span class="text-slate-300">${target || '—'}</span></span>
+        ${clickable ? '<span class="text-sky-400 font-semibold group-hover:text-emerald-300">History ↗</span>' : ''}
+      </div>
+    </div>`;
 }
 
 function getPbvBadge(s) {
@@ -150,7 +417,7 @@ function getPbvBadge(s) {
 
 function render() {
   document.getElementById('sectorTabs').innerHTML = SECTORS.map(sec => `
-    <button onclick="selectSector('${sec.id}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
+    <button onclick="selectSector('${sec.id}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
       sec.id === activeSector ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-slate-950 text-slate-300 border-slate-800'
     }">${sec.id} • ${sec.name}</button>
   `).join('');
@@ -160,16 +427,10 @@ function render() {
   document.getElementById('tableSubtitle').textContent = secInfo.desc;
 
   const ranked = rawStocks.filter(s => s.sector === activeSector).map(scoreStock).sort((a, b) => b.strengthScore - a.strengthScore);
-  if (!ranked.length) {
-    document.getElementById('championCard').innerHTML = '<p class="text-xs text-slate-400">No stocks in this sector yet.</p>';
-    document.getElementById('mobileList').innerHTML = '';
-    document.getElementById('tableBody').innerHTML = '';
-    document.getElementById('inspectorPanel').innerHTML = '';
-    return;
-  }
-  if (!selectedTicker || !ranked.some(r => r.ticker === selectedTicker)) selectedTicker = ranked[0].ticker;
+  if (!ranked.length) return;
 
   const c = ranked[0];
+  document.getElementById('championCard').onclick = () => openDetail(c.ticker);
   document.getElementById('championCard').innerHTML = `
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="space-y-1.5">
@@ -183,42 +444,34 @@ function render() {
           <span>Price: <strong class="text-white">฿${c.price.toFixed(2)}</strong></span>
           <span>ROE: <strong class="text-emerald-300">${c.roe.toFixed(1)}%</strong></span>
           <span>P/BV: <strong class="text-purple-300">${c.pbv.toFixed(2)}x</strong></span>
-          <span>Yield on Book: <strong class="text-sky-300">${c.yieldOnBook.toFixed(1)}%</strong></span>
+          <span class="text-emerald-400 font-semibold">Open Report &amp; Ask AI →</span>
         </div>
       </div>
       <div class="flex sm:flex-col items-center justify-between sm:justify-center bg-slate-950/80 border border-emerald-500/40 rounded-xl px-4 py-2.5 shrink-0">
-        <span class="text-[10px] uppercase tracking-wider text-slate-400">Strength Score</span>
+        <span class="text-[10px] uppercase tracking-wider text-slate-400">Strength</span>
         <span class="text-2xl sm:text-3xl font-extrabold text-emerald-400 tabular-nums">${c.strengthScore.toFixed(1)}</span>
       </div>
     </div>`;
 
   document.getElementById('mobileList').innerHTML = ranked.map((s, i) => `
-    <div onclick="inspect('${s.ticker}')" class="rounded-2xl p-4 border transition ${
-      s.ticker === selectedTicker ? 'bg-slate-800/80 border-emerald-500/50' : 'bg-slate-900 border-slate-800'
-    }">
+    <div onclick="openDetail('${s.ticker}')" class="rounded-2xl p-4 border bg-slate-900 border-slate-800 active:bg-slate-800 transition cursor-pointer">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold ${i === 0 ? 'text-emerald-400' : 'text-slate-400'}">#${i + 1}</span>
-            <span class="text-base font-bold text-white">${s.ticker}</span> ${getPbvBadge(s)}
-          </div>
+          <div class="flex items-center gap-2"><span class="text-xs font-bold ${i === 0 ? 'text-emerald-400' : 'text-slate-400'}">#${i+1}</span><span class="text-base font-bold text-white">${s.ticker}</span> ${getPbvBadge(s)}</div>
           <div class="text-xs text-slate-400 mt-0.5">${s.name}</div>
         </div>
-        <div class="text-right">
-          <div class="text-lg font-extrabold text-emerald-400 tabular-nums">${s.strengthScore.toFixed(1)}</div>
-          <div class="text-[10px] text-slate-500">STRENGTH</div>
-        </div>
+        <div class="text-right"><div class="text-lg font-extrabold text-emerald-400 tabular-nums">${s.strengthScore.toFixed(1)}</div><div class="text-[10px] text-emerald-300/80">Report →</div></div>
       </div>
       <div class="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-slate-800/80 text-center text-xs tabular-nums">
         <div><div class="text-[10px] text-slate-500">Price</div><div class="font-semibold text-white">฿${s.price.toFixed(1)}</div></div>
         <div><div class="text-[10px] text-slate-500">ROE</div><div class="font-semibold text-emerald-300">${s.roe.toFixed(1)}%</div></div>
         <div><div class="text-[10px] text-slate-500">P/BV</div><div class="font-semibold text-purple-300">${s.pbv.toFixed(2)}x</div></div>
-        <div><div class="text-[10px] text-slate-500">20Y</div><div class="font-semibold text-sky-300">${Math.round((s.tailwind + s.shield) / 2)}/10</div></div>
+        <div><div class="text-[10px] text-slate-500">20Y</div><div class="font-semibold text-sky-300">${Math.round((s.tailwind + s.shield)/2)}/10</div></div>
       </div>
     </div>`).join('');
 
   document.getElementById('tableBody').innerHTML = ranked.map((s, i) => `
-    <tr onclick="inspect('${s.ticker}')" class="cursor-pointer transition ${s.ticker === selectedTicker ? 'bg-slate-800/75' : 'hover:bg-slate-800/40'}">
+    <tr onclick="openDetail('${s.ticker}')" class="cursor-pointer transition hover:bg-slate-800/60">
       <td class="px-4 py-3 font-bold ${i === 0 ? 'text-emerald-400' : 'text-slate-400'}">#${i + 1}</td>
       <td class="px-4 py-3"><div class="font-bold text-white">${s.ticker}</div><div class="text-xs text-slate-400">${s.name}</div></td>
       <td class="px-4 py-3 text-right font-extrabold text-emerald-300">${s.strengthScore.toFixed(1)}</td>
@@ -230,48 +483,390 @@ function render() {
       <td class="px-4 py-3 text-right font-medium text-purple-300">${s.pbv.toFixed(2)}x</td>
       <td class="px-4 py-3 text-right">${s.yieldOnBook.toFixed(1)}%</td>
     </tr>`).join('');
-
-  const sel = ranked.find(r => r.ticker === selectedTicker) || ranked[0];
-  document.getElementById('inspectorPanel').innerHTML = `
-    <div>
-      <h3 class="text-base font-bold text-white">${sel.ticker} — Deep-Dive (${sel.strengthScore.toFixed(1)}/100)</h3>
-      <p class="text-xs text-slate-400 mt-0.5">${sel.thesis || ''}</p>
-    </div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div class="space-y-2.5">
-        ${sel.pillars.map(p => `
-          <div>
-            <div class="flex justify-between text-xs mb-1">
-              <span class="text-slate-300">${p.label}</span>
-              <span class="tabular-nums font-bold text-emerald-300">${p.pts.toFixed(1)} / ${p.max}</span>
-            </div>
-            <div class="h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-              <div class="h-full bg-emerald-500 rounded-full" style="width:${(p.pts / p.max) * 100}%"></div>
-            </div>
-          </div>`).join('')}
-      </div>
-      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-3 text-xs">
-        <div class="grid grid-cols-3 gap-2 text-center tabular-nums">
-          <div><div class="text-slate-500 text-[10px]">FCF / Profit</div><div class="font-bold text-white">${sel.fcfConv}%</div></div>
-          <div><div class="text-slate-500 text-[10px]">Debt / FCF</div><div class="font-bold text-white">${sel.debtYrs === 0 ? 'Net Cash' : sel.debtYrs + ' Yrs'}</div></div>
-          <div><div class="text-slate-500 text-[10px]">Div Yield</div><div class="font-bold text-emerald-300">${sel.divYield.toFixed(1)}%</div></div>
-        </div>
-        <div class="pt-2 border-t border-slate-800 grid grid-cols-2 gap-3">
-          <div><label class="block text-[11px] text-slate-400 mb-1">20Y Tailwind (1–10)</label><input type="number" min="1" max="10" value="${sel.tailwind}" onchange="updatePhoneScore('${sel.ticker}','tailwind',this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" /></div>
-          <div><label class="block text-[11px] text-slate-400 mb-1">Disruption Shield (1–10)</label><input type="number" min="1" max="10" value="${sel.shield}" onchange="updatePhoneScore('${sel.ticker}','shield',this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white tabular-nums" /></div>
-        </div>
-      </div>
-    </div>`;
 }
 
-function selectSector(id) { activeSector = id; selectedTicker = null; render(); }
-function inspect(ticker) { selectedTicker = ticker; render(); }
+function openDetail(ticker) {
+  activeDetailTicker = ticker;
+  activeMetricKey = null;
+  const base = rawStocks.find(x => x.ticker === ticker);
+  if (!base) return;
+  const s = scoreStock(base);
+  const isBank = s.sector === 'BANK';
+  const latestH = (s.history && s.history.length) ? s.history[s.history.length - 1] : {};
+
+  document.getElementById('d_headerTitle').textContent = `${s.ticker} — ${s.name}`;
+  document.getElementById('d_headerSub').textContent = `Sector: ${s.sector} • Mkt Cap: ${s.marketCapB ? s.marketCapB + 'B ฿' : '—'}`;
+  document.getElementById('d_headerScore').textContent = `${s.strengthScore.toFixed(1)}/100`;
+  document.getElementById('d_fabTicker').textContent = s.ticker;
+
+  document.getElementById('d_overview').innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 flex-wrap"><span class="text-xs font-bold text-white">Company Summary:</span> ${getPbvBadge(s)}</div>
+      <span class="text-[11px] text-sky-300">💡 Tap any blue number for history, or tap ✨ Ask Gemini</span>
+    </div>
+    <p class="text-xs text-slate-300 leading-relaxed">${s.thesis || 'No notes saved yet.'}</p>`;
+
+  document.getElementById('cat_profitability').innerHTML = [
+    metricCard({ title: 'ROE (Return on Equity)', value: fmtNum(s.roe, '%'), level: evalLevel(s.roe, v => v >= 15, v => v >= 10), target: '≥ 15%', meaning: 'Profit earned per 100 Baht of shareholder equity.', metricKey: 'roe' }),
+    metricCard({ title: 'ROIC (Return on Invested Capital)', value: isBank ? 'N/A (Bank)' : fmtNum(s.roic, '%'), level: isBank ? 'info' : evalLevel(s.roic, v => v >= 12, v => v >= 8), target: isBank ? 'N/A' : '≥ 12%', meaning: 'Return earned on both equity and debt combined.', metricKey: isBank ? null : 'roic' }),
+    metricCard({ title: 'Operating Profit Margin', value: fmtNum(s.opMargin, '%'), level: evalLevel(s.opMargin, v => v >= 15, v => v >= 8), target: '≥ 15%', meaning: 'Core operating profit left per 100 Baht of sales.', metricKey: 'opMargin' }),
+    metricCard({ title: 'Net Profit Margin', value: fmtNum(s.netMargin, '%'), level: evalLevel(s.netMargin, v => v >= 12, v => v >= 6), target: '≥ 12%', meaning: 'Final bottom-line profit kept per 100 Baht of sales.', metricKey: 'netMargin' })
+  ].join('');
+
+  document.getElementById('cat_moat').innerHTML = [
+    metricCard({ title: 'Gross Profit Margin (Pricing Power)', value: isBank ? 'N/A (Bank)' : fmtNum(s.grossMargin, '%'), level: isBank ? 'info' : evalLevel(s.grossMargin, v => v >= 35, v => v >= 20), target: isBank ? 'N/A' : '≥ 35%', meaning: 'Money left after direct costs. Steady high % = strong pricing power.', metricKey: isBank ? null : 'grossMargin' }),
+    metricCard({ title: 'CapEx Intensity (Asset-Light Check)', value: isBank ? 'N/A (Bank)' : fmtNum(s.capexIntensity, '%'), level: isBank ? 'info' : evalLevel(s.capexIntensity, v => v <= 35, v => v <= 65), target: isBank ? 'N/A' : '≤ 35% of OCF', meaning: 'Cash spent maintaining equipment/buildings. Lower leaves more cash for owners.', metricKey: isBank ? null : 'capexIntensity' })
+  ].join('');
+
+  document.getElementById('cat_cash').innerHTML = [
+    metricCard({ title: 'Free Cash Flow (Latest Year)', value: isBank ? 'N/A (Bank)' : fmtNum(latestH.fcfM, ' M฿'), level: isBank ? 'info' : evalLevel(latestH.fcfM, v => v > 0, v => v === 0), target: 'Positive & Growing', meaning: 'Actual spendable cash left after operating costs and CapEx.', metricKey: isBank ? null : 'fcfM' }),
+    metricCard({ title: 'Net Profit (Latest Year)', value: fmtNum(latestH.netIncomeM, ' M฿'), level: evalLevel(latestH.netIncomeM, v => v > 0, v => v === 0), target: 'Positive & Growing', meaning: 'Annual net profit. Tap to see year-by-year profit steadiness.', metricKey: 'netIncomeM' }),
+    metricCard({ title: 'FCF Conversion (Cash vs. Profit)', value: isBank ? 'N/A (Bank)' : fmtNum(s.fcfConv, '%'), level: isBank ? 'info' : evalLevel(s.fcfConv, v => v >= 80, v => v >= 60), target: '≥ 80%', meaning: 'Share of Net Profit that turns into real Free Cash Flow.', metricKey: isBank ? null : 'fcfConv' }),
+    metricCard({ title: 'Overall Profit & Cash Steadiness', value: `${s.steady.toFixed(1)} / 10`, level: evalLevel(s.steady, v => v >= 7.5, v => v >= 5.5), target: '≥ 7.5 / 10', meaning: 'Measures how few bad or loss years occurred over time.', metricKey: 'netIncomeM' })
+  ].join('');
+
+  document.getElementById('cat_liquidity').innerHTML = [
+    metricCard({ title: 'Current Ratio (Short-Term Liquidity)', value: isBank ? 'N/A (Bank)' : fmtNum(s.currentRatio, 'x'), level: isBank ? 'info' : evalLevel(s.currentRatio, v => v >= 1.5, v => v >= 1.0), target: '≥ 1.5x', meaning: 'Short-term assets divided by bills due within 12 months.', metricKey: isBank ? null : 'currentRatio' }),
+    metricCard({ title: 'Quick Ratio (Cash-Only Liquidity)', value: isBank ? 'N/A (Bank)' : fmtNum(s.quickRatio, 'x'), level: isBank ? 'info' : evalLevel(s.quickRatio, v => v >= 1.0, v => v >= 0.7), target: '≥ 1.0x', meaning: 'Can the company pay short-term bills without selling inventory first?', metricKey: isBank ? null : 'quickRatio' }),
+    metricCard({ title: 'Debt-to-Equity (D/E Ratio)', value: isBank ? 'Bank Deposit Model' : fmtNum(s.deRatio, 'x'), level: isBank ? 'info' : evalLevel(s.deRatio, v => v <= 0.8, v => v <= 1.5), target: '≤ 0.8x', meaning: 'Total debt compared to shareholder equity. Lower = safer.', metricKey: isBank ? null : 'deRatio' }),
+    metricCard({ title: 'Debt Payoff Speed (Net Debt ÷ FCF)', value: isBank ? 'N/A (Bank)' : (s.debtYrs === 0 ? 'Net Cash' : `${s.debtYrs} Yrs`), level: isBank ? 'info' : evalLevel(s.debtYrs, v => v <= 3.0, v => v <= 5.0), target: '≤ 3.0 Years', meaning: 'Years of Free Cash Flow required to wipe out all net debt.', metricKey: isBank ? null : 'debtYrs' }),
+    metricCard({ title: 'Interest Coverage Ratio', value: isBank ? 'N/A (Bank)' : fmtNum(s.intCov, 'x'), level: isBank ? 'info' : evalLevel(s.intCov, v => v >= 8.0, v => v >= 4.0), target: '≥ 8.0x', meaning: 'How many times operating profit covers annual interest payments.', metricKey: isBank ? null : 'intCov' })
+  ].join('');
+
+  document.getElementById('cat_growth').innerHTML = [
+    metricCard({ title: 'Sales Growth (Revenue CAGR)', value: fmtNum(s.revCagr, '% / yr'), level: evalLevel(s.revCagr, v => v >= 6, v => v >= 2), target: '≥ 6% / yr', meaning: 'Average yearly sales growth. Tap to view year-by-year growth swings.', metricKey: 'revGrowth' }),
+    metricCard({ title: 'Profit Growth (Net Income CAGR)', value: fmtNum(s.niCagr, '% / yr'), level: evalLevel(s.niCagr, v => v >= 8, v => v >= 3), target: '≥ 8% / yr', meaning: 'Average yearly profit growth. Tap to see annual profit growth.', metricKey: 'niGrowth' }),
+    `<div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+      <div>
+        <label class="block font-semibold text-slate-200 mb-0.5">20-Year Industry Tailwind (1–10)</label>
+        <p class="text-[11px] text-slate-400 mb-2">Will Thailand/ASEAN naturally need MORE of this in 2046?</p>
+        <input type="number" min="1" max="10" value="${s.tailwind}" onchange="updatePhoneScore('${s.ticker}','tailwind',this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white tabular-nums" />
+      </div>
+      <div>
+        <label class="block font-semibold text-slate-200 mb-0.5">Disruption Shield (1–10)</label>
+        <p class="text-[11px] text-slate-400 mb-2">How hard is it for AI, new apps, or cheap imports to replace this?</p>
+        <input type="number" min="1" max="10" value="${s.shield}" onchange="updatePhoneScore('${s.ticker}','shield',this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white tabular-nums" />
+      </div>
+    </div>`
+  ].join('');
+
+  document.getElementById('cat_valuation').innerHTML = [
+    metricCard({ title: 'Current Share Price (5Y Chart)', value: `฿${s.price.toFixed(2)}`, level: 'info', target: '5-Year Price Trend', meaning: 'Current market price per share. Tap to view the 5-year price graph.', metricKey: 'price' }),
+    metricCard({ title: 'P/BV Ratio', value: `${s.pbv.toFixed(2)}x`, level: evalLevel(s.pbv, v => v <= 5, v => v <= 8), target: 'Compare with ROE', meaning: 'Price vs. accounting book value. Tap to see historical P/BV.', metricKey: 'pbv' }),
+    metricCard({ title: 'Book-Adjusted Yield (ROE ÷ P/BV)', value: `${s.yieldOnBook.toFixed(1)}%`, level: evalLevel(s.yieldOnBook, v => v >= 5.5, v => v >= 3.5), target: '≥ 5.5%', meaning: 'Your effective earnings yield at today’s P/BV. Tap to check past years.', metricKey: 'yieldOnBook' }),
+    metricCard({ title: 'P/E Ratio', value: s.pe > 0 ? `${s.pe.toFixed(1)}x` : 'N/A', level: evalLevel(s.pe > 0 ? s.pe : null, v => v <= 20, v => v <= 30), target: '≤ 20x', meaning: 'Years of current profit equal to the share price.', metricKey: 'pe' }),
+    metricCard({ title: 'Free Cash Flow Yield', value: isBank ? 'N/A (Bank)' : fmtNum(s.fcfYield, '%'), level: isBank ? 'info' : evalLevel(s.fcfYield, v => v >= 4.5, v => v >= 2.5), target: '≥ 4.5%', meaning: 'Annual Free Cash Flow divided by total company market value.', metricKey: isBank ? null : 'fcfYield' }),
+    metricCard({ title: 'Dividend Yield & Payout', value: `${s.divYield.toFixed(1)}%`, level: evalLevel(s.divYield, v => v >= 3.5, v => v >= 2.0), target: '≥ 3.5% (Payout ≤ 80%)', meaning: 'Cash dividend paid yearly. Tap to view historical dividend yield.', metricKey: 'divYield' })
+  ].join('');
+
+  document.getElementById('detailModal').classList.remove('hidden');
+  document.getElementById('detailModal').scrollTop = 0;
+}
+
+function openMetricHistory(metricKey) {
+  activeMetricKey = metricKey;
+  const base = rawStocks.find(x => x.ticker === activeDetailTicker);
+  if (!base) return;
+  const meta = METRIC_META[metricKey];
+  if (!meta) return;
+
+  document.getElementById('m_sub').textContent = `${base.ticker} • ${base.name}`;
+  document.getElementById('m_title').textContent = meta.title;
+  document.getElementById('m_meaning').textContent = meta.meaning;
+  document.getElementById('m_targetLabel').textContent = meta.targetText || '';
+  document.getElementById('m_colHeader').textContent = meta.title.split('(')[0].trim();
+
+  let rows = metricKey === 'price'
+    ? (base.priceHistory || []).map(p => ({ label: p.date, val: p.price }))
+    : (base.history || []).map(h => ({ label: h.year, val: h[metricKey] })).filter(r => r.val !== null && r.val !== undefined);
+
+  const vals = rows.map(r => Number(r.val));
+  let avgTxt = '—', minTxt = '—', maxTxt = '—', steadyTxt = 'Need 2+ Yrs', steadyColor = 'text-slate-300';
+
+  if (vals.length > 0) {
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    avgTxt = fmtNum(avg.toFixed(1), meta.suffix);
+    minTxt = fmtNum(Math.min(...vals).toFixed(1), meta.suffix);
+    maxTxt = fmtNum(Math.max(...vals).toFixed(1), meta.suffix);
+    if (vals.length >= 2) {
+      const hasNeg = vals.some(v => v < 0) && vals.some(v => v > 0);
+      const sd = Math.sqrt(vals.reduce((acc, v) => acc + Math.pow(v - avg, 2), 0) / vals.length);
+      const cv = sd / Math.max(Math.abs(avg), 1);
+      if (hasNeg) { steadyTxt = 'Volatile'; steadyColor = 'text-rose-400'; }
+      else if (cv <= 0.15) { steadyTxt = 'Very Steady'; steadyColor = 'text-emerald-400'; }
+      else if (cv <= 0.30) { steadyTxt = 'Steady'; steadyColor = 'text-sky-400'; }
+      else if (cv <= 0.50) { steadyTxt = 'Mod. Swings'; steadyColor = 'text-amber-400'; }
+      else { steadyTxt = 'Volatile'; steadyColor = 'text-rose-400'; }
+    }
+  }
+
+  document.getElementById('m_stats').innerHTML = `
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">Average</div><div class="font-bold text-white mt-0.5">${avgTxt}</div></div>
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">Lowest</div><div class="font-bold text-slate-300 mt-0.5">${minTxt}</div></div>
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">Highest</div><div class="font-bold text-slate-300 mt-0.5">${maxTxt}</div></div>
+    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5"><div class="text-[10px] text-slate-500">Steadiness</div><div class="font-bold ${steadyColor} mt-0.5">${steadyTxt}</div></div>`;
+
+  const tableRows = metricKey === 'price' ? rows.slice().reverse().filter((_, i) => i % 6 === 0 || i === 0).slice(0, 10) : rows.slice().reverse();
+  document.getElementById('m_tableBody').innerHTML = tableRows.length
+    ? tableRows.map(r => `<tr><td class="px-3 py-2 font-semibold text-white">${r.label}</td><td class="px-3 py-2 text-right font-bold text-slate-100">${fmtNum(r.val, meta.suffix)}</td><td class="px-3 py-2 text-right">${statusPill(evalLevel(r.val, meta.good, meta.ok))}</td></tr>`).join('')
+    : `<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400">No historical points available yet.</td></tr>`;
+
+  document.getElementById('metricModal').classList.remove('hidden');
+  document.getElementById('metricModal').classList.add('flex');
+
+  requestAnimationFrame(() => {
+    if (metricChartInstance) metricChartInstance.destroy();
+    const isPrice = metricKey === 'price';
+    const datasets = [{
+      label: meta.title, data: vals, borderColor: isPrice ? '#fbbf24' : '#38bdf8',
+      backgroundColor: isPrice ? 'rgba(251, 191, 36, 0.15)' : 'rgba(56, 189, 248, 0.75)',
+      borderRadius: 6, fill: isPrice, tension: 0.25, pointRadius: isPrice ? 0 : 4, borderWidth: 2.5
+    }];
+    if (meta.targetVal !== null && meta.targetVal !== undefined && vals.length > 0 && !isPrice) {
+      datasets.push({ label: meta.targetText, data: vals.map(() => meta.targetVal), type: 'line', borderColor: 'rgba(52, 211, 153, 0.85)', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: false });
+    }
+    metricChartInstance = new Chart(document.getElementById('metricChart'), {
+      type: isPrice ? 'line' : 'bar',
+      data: { labels: rows.map(r => r.label), datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 10 } } } },
+        scales: { x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 6 } }, y: { grid: { color: 'rgba(148,163,184,0.12)' }, ticks: { color: '#94a3b8', font: { size: 10 } } } }
+      }
+    });
+  });
+}
+
+// ================= GEMINI AI CHAT LOGIC =================
+function getGeminiKey() { return localStorage.getItem('thai_gemini_api_key') || ''; }
+function getGeminiModel() { return localStorage.getItem('thai_gemini_model') || 'gemini-3.8-flash'; }
+
+function toggleKeySetup(forceShow = null) {
+  const box = document.getElementById('ai_keyBox');
+  const shouldShow = forceShow !== null ? forceShow : box.classList.contains('hidden');
+  box.classList.toggle('hidden', !shouldShow);
+  if (shouldShow) {
+    document.getElementById('ai_keyInput').value = getGeminiKey();
+    document.getElementById('ai_modelSelect').value = getGeminiModel();
+  }
+}
+
+function saveGeminiKey() {
+  const k = document.getElementById('ai_keyInput').value.trim();
+  if (!k) return;
+  localStorage.setItem('thai_gemini_api_key', k);
+  toggleKeySetup(false);
+  renderAiMessages();
+}
+function saveGeminiModel() {
+  localStorage.setItem('thai_gemini_model', document.getElementById('ai_modelSelect').value);
+}
+function clearGeminiKey() {
+  localStorage.removeItem('thai_gemini_api_key');
+  closeInfoModal();
+}
+
+function askGeminiAboutMetric() {
+  closeMetricModal();
+  openAiChat(activeMetricKey);
+}
+
+function openAiChat(focusedMetric = null) {
+  if (!activeDetailTicker) return;
+  const s = rawStocks.find(x => x.ticker === activeDetailTicker);
+  if (!s) return;
+
+  const badgeTxt = focusedMetric && METRIC_META[focusedMetric]
+    ? `${s.ticker} • ${METRIC_META[focusedMetric].title.split('(')[0].trim()}`
+    : `${s.ticker} • Full Context`;
+  document.getElementById('ai_contextBadge').textContent = badgeTxt;
+
+  const hasKey = Boolean(getGeminiKey());
+  toggleKeySetup(!hasKey);
+
+  // Quick starter chips tailored to current view
+  const chips = focusedMetric && METRIC_META[focusedMetric]
+    ? [
+        `Explain ${s.ticker}'s ${METRIC_META[focusedMetric].title.split('(')[0].trim()} trend simply`,
+        `Why did ${s.ticker}'s ${METRIC_META[focusedMetric].title.split('(')[0].trim()} change over these years?`,
+        `Is ${s.ticker} strong for the next 20 years?`
+      ]
+    : [
+        `Explain ${s.ticker} simply for a beginner`,
+        `Why did ${s.ticker}'s ROE change across these years?`,
+        `Is ${s.ticker}'s debt & liquidity safe?`,
+        `Is ${s.ticker}'s P/BV of ${s.pbv}x justified?`
+      ];
+
+  document.getElementById('ai_chips').innerHTML = chips.map(q => `
+    <button type="button" onclick="quickAsk(${JSON.stringify(q).replace(/"/g, '&quot;')})" class="shrink-0 px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700 cursor-pointer">${q}</button>
+  `).join('');
+
+  if (!chatHistoryByTicker[s.ticker]) {
+    chatHistoryByTicker[s.ticker] = [];
+  }
+  renderAiMessages();
+  document.getElementById('aiModal').classList.remove('hidden');
+  document.getElementById('aiModal').classList.add('flex');
+}
+
+function closeAiChat() {
+  document.getElementById('aiModal').classList.add('hidden');
+  document.getElementById('aiModal').classList.remove('flex');
+}
+
+function formatAiText(txt) {
+  const esc = txt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return esc.replace(/\*\*(.*?)\*\*/g, '<strong class="text-white">$1</strong>').replace(/\n/g, '<br/>');
+}
+
+function renderAiMessages() {
+  const msgs = chatHistoryByTicker[activeDetailTicker] || [];
+  const box = document.getElementById('ai_messages');
+  if (!msgs.length) {
+    box.innerHTML = `
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-slate-300 space-y-1.5">
+        <div class="font-bold text-indigo-300">Ready to analyze ${activeDetailTicker}</div>
+        <p class="text-slate-400">I already have ${activeDetailTicker}'s full 6-category financials and yearly history loaded. Tap a quick question below or ask your own (in English or Thai).</p>
+      </div>`;
+    return;
+  }
+  box.innerHTML = msgs.map(m => `
+    <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+      <div class="max-w-[88%] rounded-2xl px-3.5 py-2.5 ${
+        m.role === 'user'
+          ? 'bg-indigo-600 text-white'
+          : 'bg-slate-950 border border-slate-800 text-slate-200'
+      }">${formatAiText(m.text)}</div>
+    </div>`).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function buildSystemContext(s) {
+  const compact = {
+    ticker: s.ticker,
+    name: s.name,
+    sector: s.sector,
+    priceTHB: s.price,
+    marketCapBillionTHB: s.marketCapB,
+    pbv: s.pbv,
+    pe: s.pe,
+    roeAvgPct: s.roe,
+    roicAvgPct: s.roic,
+    grossMarginAvgPct: s.grossMargin,
+    opMarginAvgPct: s.opMargin,
+    netMarginAvgPct: s.netMargin,
+    fcfConversionPct: s.fcfConv,
+    currentRatio: s.currentRatio,
+    quickRatio: s.quickRatio,
+    debtToEquity: s.deRatio,
+    debtPayoffYearsFCF: s.debtYrs,
+    interestCoverage: s.intCov,
+    divYieldPct: s.divYield,
+    payoutRatioPct: s.payoutRatio,
+    revCagrPct: s.revCagr,
+    niCagrPct: s.niCagr,
+    yearlyHistory: s.history || []
+  };
+  return `You are a patient, beginner-friendly Warren Buffett-style Thai stock (SET) analyst helping an investor understand ${s.ticker} (${s.name}).
+Reply in simple, clear language (use English if the user asks in English, or Thai if the user asks in Thai). Keep answers concise and structured with short bullet points.
+Always use the exact financial data below first when explaining why numbers changed (for example comparing Net Income, Equity, Margins, or Debt across years), and combine that with known business/industry context for ${s.ticker} when helpful.
+Note: If a metric or year isn't in the data, clearly say so instead of guessing.
+
+CURRENT STOCK DATA (${s.ticker}):
+${JSON.stringify(compact)}`;
+}
+
+function quickAsk(question) {
+  document.getElementById('ai_input').value = question;
+  sendAiQuestion(new Event('submit'));
+}
+
+function copyPromptForApp() {
+  const s = rawStocks.find(x => x.ticker === activeDetailTicker);
+  if (!s) return;
+  const q = document.getElementById('ai_input').value.trim() || `Analyze ${s.ticker}'s financial strength and yearly trends in simple terms.`;
+  const full = `${buildSystemContext(s)}\n\nUser Question: ${q}`;
+  navigator.clipboard?.writeText(full);
+  alert('Copied stock data + question! You can paste it into the Gemini app.');
+}
+
+async function sendAiQuestion(e) {
+  e.preventDefault();
+  const input = document.getElementById('ai_input');
+  const q = input.value.trim();
+  if (!q || !activeDetailTicker) return;
+
+  const key = getGeminiKey();
+  if (!key) {
+    toggleKeySetup(true);
+    alert('Please paste your free Gemini API key first.');
+    return;
+  }
+
+  const s = rawStocks.find(x => x.ticker === activeDetailTicker);
+  const history = chatHistoryByTicker[s.ticker] || [];
+  history.push({ role: 'user', text: q });
+  chatHistoryByTicker[s.ticker] = history;
+  input.value = '';
+  renderAiMessages();
+
+  const btn = document.getElementById('ai_sendBtn');
+  btn.disabled = true;
+  btn.textContent = '...';
+
+  const box = document.getElementById('ai_messages');
+  box.insertAdjacentHTML('beforeend', `<div id="ai_typing" class="text-[11px] text-slate-400 italic px-1">Gemini is analyzing ${s.ticker}'s numbers...</div>`);
+  box.scrollTop = box.scrollHeight;
+
+  try {
+    const model = getGeminiModel();
+    const apiContents = history.map(m => ({
+      role: m.role === 'user' ? 'user' : 'model',
+      parts: [{ text: m.text }]
+    }));
+
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: buildSystemContext(s) }] },
+        contents: apiContents,
+        generationConfig: { temperature: 0.4, maxOutputTokens: 900 }
+      })
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error?.message || `API Error ${res.status}`);
+    }
+    const reply = data.candidates?.[0]?.content?.parts?.map(p => p.text).join('') || 'No response returned.';
+    history.push({ role: 'model', text: reply });
+  } catch (err) {
+    history.push({ role: 'model', text: `⚠️ Error: ${err.message}\n\nTip: Check your API key in "API Key" above, or switch model.` });
+  } finally {
+    document.getElementById('ai_typing')?.remove();
+    btn.disabled = false;
+    btn.textContent = 'Send';
+    renderAiMessages();
+  }
+}
+
+function closeMetricModal() { document.getElementById('metricModal').classList.add('hidden'); document.getElementById('metricModal').classList.remove('flex'); }
+function closeDetail() { document.getElementById('detailModal').classList.add('hidden'); activeDetailTicker = null; }
+function selectSector(id) { activeSector = id; render(); }
+
 function updatePhoneScore(ticker, field, val) {
   if (!phoneOverrides[ticker]) phoneOverrides[ticker] = {};
   phoneOverrides[ticker][field] = Math.max(1, Math.min(10, Number(val) || 5));
   localStorage.setItem('thai_phone_overrides_v1', JSON.stringify(phoneOverrides));
   render();
+  if (activeDetailTicker === ticker) {
+    const s = scoreStock(rawStocks.find(x => x.ticker === ticker));
+    document.getElementById('d_headerScore').textContent = `${s.strengthScore.toFixed(1)}/100`;
+  }
 }
+
 function openSettingsModal() { document.getElementById('infoModal').classList.remove('hidden'); document.getElementById('infoModal').classList.add('flex'); }
 function closeInfoModal() { document.getElementById('infoModal').classList.add('hidden'); document.getElementById('infoModal').classList.remove('flex'); }
 function clearLocalOverrides() { localStorage.removeItem('thai_phone_overrides_v1'); phoneOverrides = {}; closeInfoModal(); render(); }
